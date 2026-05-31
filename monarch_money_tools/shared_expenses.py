@@ -11,7 +11,9 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
     Returns a dict with per-owner totals (positive net spend), combined spend,
     fair share, line items, and settle-up fields. ``settleAmount``/``payer``/
     ``payee`` are populated when there are exactly two named owners; otherwise
-    they remain ``None``. ``warnings`` is reserved for later tasks (empty here).
+    they remain ``None``. Transactions with a blank owner are excluded from the
+    split math and bucketed under ``unknown``; if any exist they are surfaced in
+    ``warnings``.
     """
     tag_lower = tag.lower()
     line_items: list[JsonObject] = []
@@ -40,7 +42,6 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
         totals[owner] = totals.get(owner, 0.0) - item["signedAmount"]
         counts[owner] = counts.get(owner, 0) + 1
 
-    # transactions with a blank owner are excluded from the split (handled in a later task)
     named = {owner: total for owner, total in totals.items() if owner}
     owners = [
         {"owner": owner, "total": round(named[owner], 2), "count": counts[owner]}
@@ -48,17 +49,29 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
     ]
     combined = round(sum(named.values()), 2)
 
+    warnings: list[str] = []
+    unknown = {
+        "total": round(totals.get("", 0.0), 2),
+        "count": counts.get("", 0),
+    }
+    if unknown["count"]:
+        warnings.append(
+            f"{unknown['count']} shared transaction(s) have no owner "
+            f"(${unknown['total']:,.2f}); fix the owner in Monarch and re-run."
+        )
+
     result: JsonObject = {
         "month": month,
         "tag": tag,
         "owners": owners,
+        "unknown": unknown,
         "combined": combined,
         "fairShare": round(combined / 2, 2),
         "settleAmount": None,
         "payer": None,
         "payee": None,
         "lineItems": line_items,
-        "warnings": [],
+        "warnings": warnings,
     }
 
     if len(named) == 2:

@@ -73,3 +73,20 @@ def test_equal_spend_settles_to_zero():
     assert result["settleAmount"] == 0.0
     assert result["payer"] is None
     assert result["payee"] is None
+
+
+def test_blank_owner_is_bucketed_unknown_and_excluded_from_math():
+    transactions = [
+        _txn(owner="Alex", signedAmount=-100.0),
+        _txn(owner="Jordan", signedAmount=-100.0),
+        _txn(owner="", signedAmount=-40.0),  # blank owner
+    ]
+
+    result = compute_settle_up(transactions, month="2026-04", tag="Shared")
+
+    # Two named owners with equal spend still settle to zero; unknown is excluded.
+    assert result["settleAmount"] == 0.0
+    assert result["unknown"]["total"] == 40.0
+    assert result["unknown"]["count"] == 1
+    assert any("owner" in w.lower() for w in result["warnings"])
+    assert {row["owner"] for row in result["owners"]} == {"Alex", "Jordan"}
