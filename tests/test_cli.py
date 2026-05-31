@@ -208,3 +208,13 @@ def test_cli_settle_up_rejects_bad_month(tmp_path: Path, monkeypatch) -> None:  
 
     assert result.exit_code != 0
     assert "YYYY-MM" in result.output
+
+
+def test_cli_settle_up_rejects_calendar_invalid_month(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+
+    result = runner.invoke(app, ["settle-up", "--month", "2026-13"])
+
+    assert result.exit_code != 0
+    assert "YYYY-MM" in result.output

@@ -154,3 +154,39 @@ def test_run_settle_up_without_bundle_raises(tmp_path: Path, monkeypatch):
 
     with pytest.raises(FileNotFoundError, match="normalized bundle"):
         run_settle_up(month="2026-04", tag="Shared")
+
+
+def test_markdown_money_formatting_conventional(tmp_path: Path, monkeypatch):
+    """Negative amounts render as -$150.00, not $-150.00."""
+    monkeypatch.chdir(tmp_path)
+    from monarch_money_tools.storage import write_json
+
+    bundle = {
+        "transactions": [
+            _txn(owner="Alex", signedAmount=-150.0),
+            _txn(owner="Jordan", signedAmount=20.0),  # refund
+        ]
+    }
+    write_json(tmp_path / "data/normalized/latest/bundle.json", bundle)
+
+    run_settle_up(month="2026-04", tag="Shared")
+
+    report_md = (tmp_path / "data/shared/latest/report.md").read_text(encoding="utf-8")
+    assert "-$150.00" in report_md
+    assert "$20.00" in report_md
+    assert "$-150.00" not in report_md
+
+
+def test_non_default_tag_filters_correctly():
+    """Only transactions tagged with the specified tag are included."""
+    transactions = [
+        _txn(owner="Alex", tags=["Bills"]),
+        _txn(owner="Jordan", tags=["Bills"]),
+        _txn(owner="Alex", tags=["Shared"]),  # excluded when tag="Bills"
+    ]
+
+    result = compute_settle_up(transactions, month="2026-04", tag="Bills")
+
+    assert {row["owner"] for row in result["owners"]} == {"Alex", "Jordan"}
+    assert result["settleAmount"] is not None
+    assert len(result["lineItems"]) == 2

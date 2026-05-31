@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from ._utils import console, exit_with_file_error, run_async
+from ._utils import _format_amount, console, exit_with_file_error, run_async
 
 
 def init_command(
@@ -37,7 +37,7 @@ def settle_up_command(
 
     from ..shared_expenses import run_settle_up, settle_line
 
-    if not re.fullmatch(r"\d{4}-\d{2}", month):
+    if not re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", month):
         console.print("[red]--month must be in YYYY-MM format (e.g. 2026-04).[/]")
         raise typer.Exit(code=1)
 
@@ -51,12 +51,12 @@ def settle_up_command(
     table.add_column("Shared total", justify="right")
     table.add_column("Count", justify="right")
     for row in result["owners"]:
-        table.add_row(row["owner"], f"${row['total']:,.2f}", str(row["count"]))
+        table.add_row(row["owner"], _format_amount(row["total"]), str(row["count"]))
     console.print(table)
 
-    summary = f"Combined: ${result['combined']:,.2f}"
+    summary = f"Combined: {_format_amount(result['combined'])}"
     if result["fairShare"] is not None:
-        summary += f"   Fair share each: ${result['fairShare']:,.2f}"
+        summary += f"   Fair share each: {_format_amount(result['fairShare'])}"
     console.print(summary)
     console.print(f"[green]{settle_line(result)}[/]")
     for warning in result["warnings"]:

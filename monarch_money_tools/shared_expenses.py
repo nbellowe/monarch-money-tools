@@ -121,6 +121,11 @@ def settle_line(result: JsonObject) -> str:
     return f"{result['payer']} owes {result['payee']} ${settle:,.2f} for {result['month']}."
 
 
+def _money(amount: float) -> str:
+    sign = "-" if amount < 0 else ""
+    return f"{sign}${abs(amount):,.2f}"
+
+
 def _md(value: str) -> str:
     return str(value).replace("|", "\\|")
 
@@ -132,10 +137,10 @@ def _write_markdown(path: Path, result: JsonObject) -> None:
         "| Owner | Shared total | Count |\n|---|---:|---:|\n",
     ]
     for row in result["owners"]:
-        lines.append(f"| {_md(row['owner'])} | ${row['total']:,.2f} | {row['count']} |\n")
-    lines.append(f"\n**Combined:** ${result['combined']:,.2f}  \n")
+        lines.append(f"| {_md(row['owner'])} | {_money(row['total'])} | {row['count']} |\n")
+    lines.append(f"\n**Combined:** {_money(result['combined'])}  \n")
     if result["fairShare"] is not None:
-        lines.append(f"**Fair share each:** ${result['fairShare']:,.2f}  \n")
+        lines.append(f"**Fair share each:** {_money(result['fairShare'])}  \n")
     lines.append(f"\n**{settle_line(result)}**\n")
     if result["warnings"]:
         lines.append("\n## Warnings\n\n")
@@ -146,6 +151,6 @@ def _write_markdown(path: Path, result: JsonObject) -> None:
     for item in result["lineItems"]:
         lines.append(
             f"| {_md(item['owner'])} | {item['date']} | {_md(item['merchant'])} "
-            f"| {_md(item['category'])} | ${item['signedAmount']:,.2f} |\n"
+            f"| {_md(item['category'])} | {_money(item['signedAmount'])} |\n"
         )
     write_text(path, "".join(lines))
