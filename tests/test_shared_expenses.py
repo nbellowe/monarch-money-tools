@@ -56,6 +56,7 @@ def test_settle_amount_and_direction_for_two_owners():
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
 
     # combined 200, fair share 100, Alex paid 150 so Jordan owes Alex 50.
+    assert result["fairShare"] == 100.0
     assert result["settleAmount"] == 50.0
     assert result["payer"] == "Jordan"
     assert result["payee"] == "Alex"
@@ -105,6 +106,8 @@ def test_more_than_two_owners_reports_totals_but_no_settle():
     assert len(result["owners"]) == 3
     assert result["settleAmount"] is None
     assert result["payer"] is None
+    assert result["payee"] is None
+    assert result["fairShare"] is None
     assert any("exactly two" in w.lower() for w in result["warnings"])
 
 
@@ -112,5 +115,9 @@ def test_no_shared_transactions_warns():
     result = compute_settle_up([], month="2026-04", tag="Shared")
 
     assert result["owners"] == []
+    assert result["combined"] == 0.0
+    assert result["unknown"] == {"total": 0.0, "count": 0}
+    assert result["lineItems"] == []
+    assert result["fairShare"] is None
     assert result["settleAmount"] is None
     assert any("exactly two" in w.lower() for w in result["warnings"])
