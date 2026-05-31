@@ -9,8 +9,9 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
     """Sum `tag`-tagged, non-pending transactions for `month`, grouped by owner.
 
     Returns a dict with per-owner totals (positive net spend), combined spend,
-    fair share, and line items. ``warnings`` is reserved for later tasks
-    (always empty here); settle-up direction is computed in a later task.
+    fair share, line items, and settle-up fields. ``settleAmount``/``payer``/
+    ``payee`` are populated when there are exactly two named owners; otherwise
+    they remain ``None``. ``warnings`` is reserved for later tasks (empty here).
     """
     tag_lower = tag.lower()
     line_items: list[JsonObject] = []
@@ -62,8 +63,8 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
 
     if len(named) == 2:
         ranked = sorted(named.items(), key=lambda kv: kv[1])  # ascending by total
-        (low_owner, low_total), (high_owner, high_total) = ranked
-        settle = round((high_total - low_total) / 2, 2)
+        (low_owner, low_amount), (high_owner, high_amount) = ranked
+        settle = round((high_amount - low_amount) / 2, 2)
         result["settleAmount"] = settle
         if settle > 0:
             result["payer"] = low_owner
