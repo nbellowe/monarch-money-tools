@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from monarch_money_tools.shared_expenses import compute_settle_up, run_settle_up
 
 
@@ -149,7 +151,6 @@ def test_run_settle_up_writes_outputs(tmp_path: Path, monkeypatch):
 
 def test_run_settle_up_without_bundle_raises(tmp_path: Path, monkeypatch):
     monkeypatch.chdir(tmp_path)
-    import pytest
 
     with pytest.raises(FileNotFoundError, match="normalized bundle"):
         run_settle_up(month="2026-04", tag="Shared")

@@ -3,8 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from .paths import normalized_latest_dir, shared_latest_dir
-from .storage import read_json, reset_dir, write_csv, write_json, write_text
+from .paths import shared_latest_dir
+from .storage import load_bundle, reset_dir, write_csv, write_json, write_text
 
 JsonObject = dict[str, Any]
 
@@ -99,13 +99,7 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
 
 
 def run_settle_up(month: str, tag: str = "Shared") -> JsonObject:
-    bundle_path = normalized_latest_dir() / "bundle.json"
-    if not bundle_path.exists():
-        raise FileNotFoundError(
-            "No normalized bundle. Run 'monarch pull' or 'monarch import' first."
-        )
-
-    bundle = read_json(bundle_path)
+    bundle = load_bundle()
     transactions = bundle.get("transactions") or []
     result = compute_settle_up(transactions, month=month, tag=tag)
 
@@ -122,9 +116,13 @@ def settle_line(result: JsonObject) -> str:
     settle = result["settleAmount"]
     if settle is None:
         return f"No settle-up for {result['month']} (need exactly two owners)."
-    if settle == 0 or not result["payer"]:
+    if settle == 0:
         return f"Even for {result['month']} — nothing owed."
     return f"{result['payer']} owes {result['payee']} ${settle:,.2f} for {result['month']}."
+
+
+def _md(value: str) -> str:
+    return str(value).replace("|", "\\|")
 
 
 def _write_markdown(path: Path, result: JsonObject) -> None:
@@ -134,7 +132,7 @@ def _write_markdown(path: Path, result: JsonObject) -> None:
         "| Owner | Shared total | Count |\n|---|---:|---:|\n",
     ]
     for row in result["owners"]:
-        lines.append(f"| {row['owner']} | ${row['total']:,.2f} | {row['count']} |\n")
+        lines.append(f"| {_md(row['owner'])} | ${row['total']:,.2f} | {row['count']} |\n")
     lines.append(f"\n**Combined:** ${result['combined']:,.2f}  \n")
     if result["fairShare"] is not None:
         lines.append(f"**Fair share each:** ${result['fairShare']:,.2f}  \n")
@@ -147,7 +145,7 @@ def _write_markdown(path: Path, result: JsonObject) -> None:
     lines.append("| Owner | Date | Merchant | Category | Amount |\n|---|---|---|---|---:|\n")
     for item in result["lineItems"]:
         lines.append(
-            f"| {item['owner']} | {item['date']} | {item['merchant']} "
-            f"| {item['category']} | ${item['signedAmount']:,.2f} |\n"
+            f"| {_md(item['owner'])} | {item['date']} | {_md(item['merchant'])} "
+            f"| {_md(item['category'])} | ${item['signedAmount']:,.2f} |\n"
         )
     write_text(path, "".join(lines))
