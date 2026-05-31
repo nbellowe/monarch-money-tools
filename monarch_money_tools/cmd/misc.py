@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+import sys
 from pathlib import Path
 from typing import Annotated
 
@@ -20,26 +22,105 @@ def init_command(
     run_init_wizard(yes=yes)
 
 
+def settle_up_command(
+    month: Annotated[
+        str,
+        typer.Option("--month", help="Month to settle, format YYYY-MM (e.g. 2026-04)."),
+    ],
+    tag: Annotated[
+        str,
+        typer.Option("--tag", help="Tag identifying shared transactions."),
+    ] = "Shared",
+) -> None:
+    """Sum Shared-tagged transactions by owner for a month and report who owes whom."""
+    from rich.table import Table
+
+    from ..shared_expenses import run_settle_up, settle_line
+
+    if not re.fullmatch(r"\d{4}-\d{2}", month):
+        console.print("[red]--month must be in YYYY-MM format (e.g. 2026-04).[/]")
+        raise typer.Exit(code=1)
+
+    try:
+        result = run_settle_up(month=month, tag=tag)
+    except FileNotFoundError as error:
+        console.print(f"[red]{error}[/]")
+        raise typer.Exit(code=1) from error
+
+    table = Table(title=f"Shared Expenses — {month}")
+    table.add_column("Owner")
+    table.add_column("Shared total", justify="right")
+    table.add_column("Count", justify="right")
+    for row in result["owners"]:
+        table.add_row(row["owner"], f"${row['total']:,.2f}", str(row["count"]))
+    console.print(table)
+
+    summary = f"Combined: ${result['combined']:,.2f}"
+    if result["fairShare"] is not None:
+        summary += f"   Fair share each: ${result['fairShare']:,.2f}"
+    console.print(summary)
+    console.print(f"[green]{settle_line(result)}[/]")
+    for warning in result["warnings"]:
+        console.print(f"[yellow]{warning}[/]")
+    console.print("[dim]Written to data/shared/latest/[/]")
+
+
 def init_profile_command(
     force: Annotated[
         bool,
         typer.Option("--force", help="Overwrite existing profile.yaml without prompting."),
     ] = False,
+    output: Annotated[
+        Path,
+        typer.Option("--output", "-o", help="Profile path to write."),
+    ] = Path("profile.yaml"),
+    use_data: Annotated[
+        bool,
+        typer.Option(
+            "--data/--no-data",
+            help="Prefill from data/raw/latest and data/normalized/latest when available.",
+        ),
+    ] = True,
+    interactive: Annotated[
+        bool,
+        typer.Option(
+            "--interactive/--no-interactive",
+            help="Prompt for people, kids, and home-upgrade assumptions (TTY only).",
+        ),
+    ] = True,
 ) -> None:
-    """Generate a commented starter profile.yaml for retirement simulation."""
-    from ..profile import PROFILE_TEMPLATE
+    """Generate a retirement simulator profile.yaml, prefilling from local data if available."""
+    from ..profile import build_profile_yaml, infer_profile_data
 
-    dest = Path("profile.yaml")
+    dest = output
     if dest.exists() and not force:
         confirmed = typer.confirm("profile.yaml already exists. Overwrite?")
         if not confirmed:
             raise typer.Abort()
 
-    dest.write_text(PROFILE_TEMPLATE)
-    console.print(f"[green]Created:[/] {dest}")
-    console.print(
-        "[cyan]Edit it with your details, then run `monarch retire` to generate your simulation.[/]"
+    existing = dest if dest.exists() else None
+    answers = None
+    if interactive and sys.stdin.isatty():
+        from ..profile_prompt import prompt_profile_answers
+
+        data = infer_profile_data(existing_profile=existing, use_data=use_data)
+        answers = prompt_profile_answers(data)
+
+    result = build_profile_yaml(
+        existing_profile=existing,
+        use_data=use_data,
+        answers=answers,
     )
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text(result.yaml_text, encoding="utf-8")
+    console.print(f"[green]Created:[/] {dest}")
+    if result.inferred_fields:
+        console.print(
+            "[cyan]Prefilled from local Monarch data:[/] " + ", ".join(result.inferred_fields)
+        )
+    else:
+        console.print("[yellow]No usable local data found; wrote editable starter defaults.[/]")
+    console.print("[cyan]Review it, then load it in the standalone retirement simulator.[/]")
 
 
 def retire_command(

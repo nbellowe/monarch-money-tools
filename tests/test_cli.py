@@ -49,6 +49,34 @@ def test_cli_run_without_input_prints_actionable_error(tmp_path: Path, monkeypat
     assert "Traceback" not in result.output
 
 
+def test_init_profile_uses_local_data_when_available(
+    tmp_path: Path,
+    monkeypatch,  # type: ignore[no-untyped-def]
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    write_json(
+        tmp_path / "data/raw/latest/bundle.json",
+        {
+            "accounts": [
+                {
+                    "displayName": "Brokerage",
+                    "type": {"name": "brokerage"},
+                    "subtype": {"name": "brokerage"},
+                    "isHidden": False,
+                    "signedBalance": 250000,
+                }
+            ]
+        },
+    )
+    runner = CliRunner()
+
+    result = runner.invoke(app, ["init-profile"])
+
+    assert result.exit_code == 0, result.output
+    assert "Prefilled from local Monarch data" in result.output
+    assert "total: 250000" in (tmp_path / "profile.yaml").read_text(encoding="utf-8")
+
+
 def test_cli_help_exposes_retire_without_retirement_group() -> None:
     runner = CliRunner()
 
@@ -126,3 +154,56 @@ def test_grouped_review_plan_prints_apply_dry_run_table_with_amount(
     assert "Amount" in result.output
     assert "-$5.95" in result.output
     assert "Acme Coffee" in result.output
+
+
+def test_cli_settle_up_reports_who_owes(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.chdir(tmp_path)
+    bundle = {
+        "transactions": [
+            {
+                "date": "2026-04-10",
+                "signedAmount": -150.0,
+                "merchantName": "Rent",
+                "categoryName": "Housing",
+                "owner": "Alex",
+                "tags": ["Shared"],
+                "isPending": False,
+            },
+            {
+                "date": "2026-04-12",
+                "signedAmount": -50.0,
+                "merchantName": "Groceries",
+                "categoryName": "Food",
+                "owner": "Jordan",
+                "tags": ["Shared"],
+                "isPending": False,
+            },
+        ]
+    }
+    write_json(tmp_path / "data/normalized/latest/bundle.json", bundle)
+    runner = CliRunner()
+
+    result = runner.invoke(app, ["settle-up", "--month", "2026-04"])
+
+    assert result.exit_code == 0, result.output
+    assert "Jordan owes Alex" in result.output
+    assert (tmp_path / "data/shared/latest/report.md").exists()
+
+
+def test_cli_settle_up_requires_month(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+
+    result = runner.invoke(app, ["settle-up"])
+
+    assert result.exit_code != 0
+
+
+def test_cli_settle_up_rejects_bad_month(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.chdir(tmp_path)
+    runner = CliRunner()
+
+    result = runner.invoke(app, ["settle-up", "--month", "April"])
+
+    assert result.exit_code != 0
+    assert "YYYY-MM" in result.output

@@ -4,7 +4,13 @@ import typer
 
 from .cmd.cleanup import apply_cleanup_command, cleanup_app
 from .cmd.data import data_app, doctor_command, import_command, pull_command, run_command
-from .cmd.misc import init_command, init_profile_command, portfolio_command, retire_command
+from .cmd.misc import (
+    init_command,
+    init_profile_command,
+    portfolio_command,
+    retire_command,
+    settle_up_command,
+)
 from .cmd.review import (
     apply_clear_reviews_command,
     apply_llm_review_command,
@@ -33,6 +39,7 @@ app.command("init")(init_command)
 app.command("retire")(retire_command)
 app.command("init-profile")(init_profile_command)
 app.command("portfolio")(portfolio_command)
+app.command("settle-up")(settle_up_command)
 
 # Legacy flat aliases (hidden – kept for backward-compat with tests and scripts)
 app.command("apply-reviews", hidden=True)(apply_reviews_command)
