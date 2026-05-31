@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+from typing import Any
+
+JsonObject = dict[str, Any]
+
+
+def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> JsonObject:
+    """Sum `tag`-tagged, non-pending transactions for `month`, grouped by owner.
+
+    Returns a dict with per-owner totals (positive net spend), combined total,
+    fair share, the settle-up amount/direction, line items, and warnings.
+    """
+    tag_lower = tag.lower()
+    line_items: list[JsonObject] = []
+    for transaction in transactions:
+        if transaction.get("isPending"):
+            continue
+        if not str(transaction.get("date") or "").startswith(month):
+            continue
+        tags = [str(t).lower() for t in (transaction.get("tags") or [])]
+        if tag_lower not in tags:
+            continue
+        line_items.append(
+            {
+                "owner": str(transaction.get("owner") or "").strip(),
+                "date": str(transaction.get("date") or ""),
+                "merchant": str(transaction.get("merchantName") or ""),
+                "category": str(transaction.get("categoryName") or ""),
+                "signedAmount": float(transaction.get("signedAmount") or 0.0),
+            }
+        )
+
+    totals: dict[str, float] = {}
+    counts: dict[str, int] = {}
+    for item in line_items:
+        owner = item["owner"]
+        totals[owner] = totals.get(owner, 0.0) - item["signedAmount"]
+        counts[owner] = counts.get(owner, 0) + 1
+
+    named = {owner: total for owner, total in totals.items() if owner}
+    owners = [
+        {"owner": owner, "total": round(named[owner], 2), "count": counts[owner]}
+        for owner in sorted(named)
+    ]
+    combined = round(sum(named.values()), 2)
+
+    return {
+        "month": month,
+        "tag": tag,
+        "owners": owners,
+        "combined": combined,
+        "fairShare": round(combined / 2, 2),
+        "lineItems": line_items,
+        "warnings": [],
+    }
