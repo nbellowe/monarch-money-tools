@@ -60,6 +60,7 @@ def test_settle_amount_and_direction_for_two_owners():
     assert result["payer"] == "Jordan"
     assert result["payee"] == "Alex"
     assert result["warnings"] == []
+    assert result["unknown"] == {"total": 0.0, "count": 0}
 
 
 def test_equal_spend_settles_to_zero():
@@ -90,3 +91,26 @@ def test_blank_owner_is_bucketed_unknown_and_excluded_from_math():
     assert result["unknown"]["count"] == 1
     assert any("owner" in w.lower() for w in result["warnings"])
     assert {row["owner"] for row in result["owners"]} == {"Alex", "Jordan"}
+
+
+def test_more_than_two_owners_reports_totals_but_no_settle():
+    transactions = [
+        _txn(owner="Alex", signedAmount=-30.0),
+        _txn(owner="Jordan", signedAmount=-30.0),
+        _txn(owner="Sam", signedAmount=-30.0),
+    ]
+
+    result = compute_settle_up(transactions, month="2026-04", tag="Shared")
+
+    assert len(result["owners"]) == 3
+    assert result["settleAmount"] is None
+    assert result["payer"] is None
+    assert any("exactly two" in w.lower() for w in result["warnings"])
+
+
+def test_no_shared_transactions_warns():
+    result = compute_settle_up([], month="2026-04", tag="Shared")
+
+    assert result["owners"] == []
+    assert result["settleAmount"] is None
+    assert any("exactly two" in w.lower() for w in result["warnings"])

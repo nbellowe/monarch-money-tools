@@ -10,10 +10,10 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
 
     Returns a dict with per-owner totals (positive net spend), combined spend,
     fair share, line items, and settle-up fields. ``settleAmount``/``payer``/
-    ``payee`` are populated when there are exactly two named owners; otherwise
-    they remain ``None``. Transactions with a blank owner are excluded from the
-    split math and bucketed under ``unknown``; if any exist they are surfaced in
-    ``warnings``.
+    ``payee`` are populated only when there are exactly two named owners; when
+    there are fewer or more, they remain ``None`` and a warning is added.
+    Transactions with a blank owner are excluded from the split math and
+    bucketed under ``unknown``; if any exist they are surfaced in ``warnings``.
     """
     tag_lower = tag.lower()
     line_items: list[JsonObject] = []
@@ -47,18 +47,19 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
         {"owner": owner, "total": round(named[owner], 2), "count": counts[owner]}
         for owner in sorted(named)
     ]
-    combined = round(sum(named.values()), 2)
 
-    warnings: list[str] = []
     unknown = {
         "total": round(totals.get("", 0.0), 2),
         "count": counts.get("", 0),
     }
+    warnings: list[str] = []
     if unknown["count"]:
         warnings.append(
             f"{unknown['count']} shared transaction(s) have no owner "
-            f"(${unknown['total']:,.2f}); fix the owner in Monarch and re-run."
+            f"(${abs(unknown['total']):,.2f}); fix the owner in Monarch and re-run."
         )
+
+    combined = round(sum(named.values()), 2)
 
     result: JsonObject = {
         "month": month,
@@ -82,5 +83,10 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
         if settle > 0:
             result["payer"] = low_owner
             result["payee"] = high_owner
+    else:
+        warnings.append(
+            f"Settle-up needs exactly two owners; found {len(named)}. "
+            "Reporting per-owner totals only."
+        )
 
     return result
