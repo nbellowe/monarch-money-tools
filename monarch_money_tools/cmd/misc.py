@@ -7,7 +7,7 @@ from typing import Annotated
 
 import typer
 
-from ._utils import console, run_async
+from ._utils import console, exit_with_file_error, run_async
 
 
 def init_command(
@@ -44,8 +44,7 @@ def settle_up_command(
     try:
         result = run_settle_up(month=month, tag=tag)
     except FileNotFoundError as error:
-        console.print(f"[red]{error}[/]")
-        raise typer.Exit(code=1) from error
+        exit_with_file_error(error)
 
     table = Table(title=f"Shared Expenses — {month}")
     table.add_column("Owner")

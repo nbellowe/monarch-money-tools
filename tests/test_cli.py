@@ -197,6 +197,7 @@ def test_cli_settle_up_requires_month(tmp_path: Path, monkeypatch) -> None:  # t
     result = runner.invoke(app, ["settle-up"])
 
     assert result.exit_code != 0
+    assert "month" in result.output.lower()
 
 
 def test_cli_settle_up_rejects_bad_month(tmp_path: Path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
