@@ -11,8 +11,10 @@ def normalize_transactions(
     accounts: list[JsonObject],
     categories: list[JsonObject],
 ) -> list[JsonObject]:
-    account_name_by_id = {
-        account["id"]: account["displayName"] for account in normalize_accounts(accounts)
+    normalized_accounts = normalize_accounts(accounts)
+    account_name_by_id = {account["id"]: account["displayName"] for account in normalized_accounts}
+    account_owner_by_id = {
+        account["id"]: account.get("ownerName", "") for account in normalized_accounts
     }
     category_by_id = {category["id"]: category for category in normalize_categories(categories)}
 
@@ -59,6 +61,7 @@ def normalize_transactions(
                 "accountName": account_name_by_id.get(
                     account_id, read_string(account_record.get("displayName")) or "Unknown Account"
                 ),
+                "accountOwner": account_owner_by_id.get(account_id, ""),
                 "owner": read_owner(record),
                 "reviewStatus": read_string(record.get("reviewStatus")),
                 "needsReview": bool(record.get("needsReview") or False),
@@ -76,17 +79,29 @@ def normalize_accounts(accounts: list[JsonObject]) -> list[JsonObject]:
     normalized: list[JsonObject] = []
     for index, record in enumerate(accounts, start=1):
         institution = as_record(record.get("institution"))
+        account_type = as_record(record.get("type"))
+        account_subtype = as_record(record.get("subtype"))
+        display_balance = read_number(record.get("displayBalance"))
+        signed_balance = read_number(record.get("signedBalance"))
         normalized.append(
             {
                 "id": read_string(record.get("id")) or f"account-{index}",
                 "displayName": read_string(record.get("displayName"))
                 or read_string(record.get("name"))
                 or f"Account {index}",
+                "ownerName": read_string(as_record(record.get("ownedByUser")).get("displayName")),
                 "institutionName": read_string(institution.get("name"))
                 or read_string(record.get("institutionName")),
-                "type": read_string(record.get("type")),
-                "subtype": read_string(record.get("subtype")),
+                "type": read_string(account_type.get("name"))
+                or read_string(account_type.get("display"))
+                or read_string(record.get("type")),
+                "subtype": read_string(account_subtype.get("name"))
+                or read_string(account_subtype.get("display"))
+                or read_string(record.get("subtype")),
                 "isHidden": bool(record.get("isHidden") or False),
+                "displayBalance": display_balance,
+                "signedBalance": signed_balance,
+                "updatedAt": read_string(record.get("updatedAt")),
             }
         )
     return normalized

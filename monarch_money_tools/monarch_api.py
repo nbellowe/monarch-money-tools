@@ -100,6 +100,11 @@ query GetAccounts {
       name
       __typename
     }
+    ownedByUser {
+      id
+      displayName
+      __typename
+    }
     __typename
   }
 }
