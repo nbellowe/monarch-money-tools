@@ -44,3 +44,4 @@ def test_tag_match_is_case_insensitive():
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
 
     assert {row["owner"] for row in result["owners"]} == {"Alex", "Jordan"}
+    assert result["combined"] == 20.0

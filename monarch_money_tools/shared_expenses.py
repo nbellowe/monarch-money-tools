@@ -8,8 +8,9 @@ JsonObject = dict[str, Any]
 def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> JsonObject:
     """Sum `tag`-tagged, non-pending transactions for `month`, grouped by owner.
 
-    Returns a dict with per-owner totals (positive net spend), combined total,
-    fair share, the settle-up amount/direction, line items, and warnings.
+    Returns a dict with per-owner totals (positive net spend), combined spend,
+    fair share, and line items. ``warnings`` is reserved for later tasks
+    (always empty here); settle-up direction is computed in a later task.
     """
     tag_lower = tag.lower()
     line_items: list[JsonObject] = []
@@ -38,6 +39,7 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
         totals[owner] = totals.get(owner, 0.0) - item["signedAmount"]
         counts[owner] = counts.get(owner, 0) + 1
 
+    # transactions with a blank owner are excluded from the split (handled in a later task)
     named = {owner: total for owner, total in totals.items() if owner}
     owners = [
         {"owner": owner, "total": round(named[owner], 2), "count": counts[owner]}
