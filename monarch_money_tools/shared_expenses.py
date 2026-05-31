@@ -1,6 +1,10 @@
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
+
+from .paths import normalized_latest_dir, shared_latest_dir
+from .storage import read_json, reset_dir, write_csv, write_json, write_text
 
 JsonObject = dict[str, Any]
 
@@ -92,3 +96,58 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
         )
 
     return result
+
+
+def run_settle_up(month: str, tag: str = "Shared") -> JsonObject:
+    bundle_path = normalized_latest_dir() / "bundle.json"
+    if not bundle_path.exists():
+        raise FileNotFoundError(
+            "No normalized bundle. Run 'monarch pull' or 'monarch import' first."
+        )
+
+    bundle = read_json(bundle_path)
+    transactions = bundle.get("transactions") or []
+    result = compute_settle_up(transactions, month=month, tag=tag)
+
+    out_dir = shared_latest_dir()
+    reset_dir(out_dir)
+    write_json(out_dir / "settle-up.json", result)
+    write_csv(out_dir / "report.csv", result["lineItems"])
+    _write_markdown(out_dir / "report.md", result)
+    return result
+
+
+def settle_line(result: JsonObject) -> str:
+    """One-line human summary of who owes whom (or that things are even)."""
+    settle = result["settleAmount"]
+    if settle is None:
+        return f"No settle-up for {result['month']} (need exactly two owners)."
+    if settle == 0 or not result["payer"]:
+        return f"Even for {result['month']} — nothing owed."
+    return f"{result['payer']} owes {result['payee']} ${settle:,.2f} for {result['month']}."
+
+
+def _write_markdown(path: Path, result: JsonObject) -> None:
+    lines = [
+        f"# Shared Expenses — {result['month']}\n\n",
+        f"Tag: `{result['tag']}`\n\n",
+        "| Owner | Shared total | Count |\n|---|---:|---:|\n",
+    ]
+    for row in result["owners"]:
+        lines.append(f"| {row['owner']} | ${row['total']:,.2f} | {row['count']} |\n")
+    lines.append(f"\n**Combined:** ${result['combined']:,.2f}  \n")
+    if result["fairShare"] is not None:
+        lines.append(f"**Fair share each:** ${result['fairShare']:,.2f}  \n")
+    lines.append(f"\n**{settle_line(result)}**\n")
+    if result["warnings"]:
+        lines.append("\n## Warnings\n\n")
+        for warning in result["warnings"]:
+            lines.append(f"- {warning}\n")
+    lines.append("\n## Line items\n\n")
+    lines.append("| Owner | Date | Merchant | Category | Amount |\n|---|---|---|---|---:|\n")
+    for item in result["lineItems"]:
+        lines.append(
+            f"| {item['owner']} | {item['date']} | {item['merchant']} "
+            f"| {item['category']} | ${item['signedAmount']:,.2f} |\n"
+        )
+    write_text(path, "".join(lines))

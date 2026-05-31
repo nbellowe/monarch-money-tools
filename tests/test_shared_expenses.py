@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from monarch_money_tools.shared_expenses import compute_settle_up
+from pathlib import Path
+
+from monarch_money_tools.shared_expenses import compute_settle_up, run_settle_up
 
 
 def _txn(**overrides):
@@ -121,3 +123,33 @@ def test_no_shared_transactions_warns():
     assert result["fairShare"] is None
     assert result["settleAmount"] is None
     assert any("exactly two" in w.lower() for w in result["warnings"])
+
+
+def test_run_settle_up_writes_outputs(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    from monarch_money_tools.storage import write_json
+
+    bundle = {
+        "transactions": [
+            _txn(owner="Alex", signedAmount=-150.0),
+            _txn(owner="Jordan", signedAmount=-50.0),
+        ]
+    }
+    write_json(tmp_path / "data/normalized/latest/bundle.json", bundle)
+
+    result = run_settle_up(month="2026-04", tag="Shared")
+
+    assert result["settleAmount"] == 50.0
+    out = tmp_path / "data/shared/latest"
+    assert (out / "settle-up.json").exists()
+    assert (out / "report.csv").exists()
+    report_md = (out / "report.md").read_text(encoding="utf-8")
+    assert "Jordan owes Alex" in report_md
+
+
+def test_run_settle_up_without_bundle_raises(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    import pytest
+
+    with pytest.raises(FileNotFoundError, match="normalized bundle"):
+        run_settle_up(month="2026-04", tag="Shared")
