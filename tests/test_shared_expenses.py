@@ -45,3 +45,31 @@ def test_tag_match_is_case_insensitive():
 
     assert {row["owner"] for row in result["owners"]} == {"Alex", "Jordan"}
     assert result["combined"] == 20.0
+
+
+def test_settle_amount_and_direction_for_two_owners():
+    transactions = [
+        _txn(owner="Alex", signedAmount=-150.0),
+        _txn(owner="Jordan", signedAmount=-50.0),
+    ]
+
+    result = compute_settle_up(transactions, month="2026-04", tag="Shared")
+
+    # combined 200, fair share 100, Alex paid 150 so Jordan owes Alex 50.
+    assert result["settleAmount"] == 50.0
+    assert result["payer"] == "Jordan"
+    assert result["payee"] == "Alex"
+    assert result["warnings"] == []
+
+
+def test_equal_spend_settles_to_zero():
+    transactions = [
+        _txn(owner="Alex", signedAmount=-75.0),
+        _txn(owner="Jordan", signedAmount=-75.0),
+    ]
+
+    result = compute_settle_up(transactions, month="2026-04", tag="Shared")
+
+    assert result["settleAmount"] == 0.0
+    assert result["payer"] is None
+    assert result["payee"] is None

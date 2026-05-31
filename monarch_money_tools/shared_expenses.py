@@ -47,12 +47,26 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
     ]
     combined = round(sum(named.values()), 2)
 
-    return {
+    result: JsonObject = {
         "month": month,
         "tag": tag,
         "owners": owners,
         "combined": combined,
         "fairShare": round(combined / 2, 2),
+        "settleAmount": None,
+        "payer": None,
+        "payee": None,
         "lineItems": line_items,
         "warnings": [],
     }
+
+    if len(named) == 2:
+        ranked = sorted(named.items(), key=lambda kv: kv[1])  # ascending by total
+        (low_owner, low_total), (high_owner, high_total) = ranked
+        settle = round((high_total - low_total) / 2, 2)
+        result["settleAmount"] = settle
+        if settle > 0:
+            result["payer"] = low_owner
+            result["payee"] = high_owner
+
+    return result
