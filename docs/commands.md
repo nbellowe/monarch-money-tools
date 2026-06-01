@@ -81,9 +81,12 @@ See the [Retirement Simulator](retirement-simulator.md) guide for full details.
 
 | Command | Description |
 |---|---|
-| `monarch settle-up --month YYYY-MM` | Sum `Shared`-tagged transactions by owner for a month and report who owes whom (50/50 split) |
+| `monarch settle-up --month YYYY-MM` | Sum `Shared`-tagged transactions by account owner for a month and report who owes whom (50/50 split) |
 
-Read-only. Reads `data/normalized/latest/bundle.json` and writes a terminal summary
-plus an itemized report to `data/shared/latest/` (`settle-up.json`, `report.md`,
-`report.csv`). Refunds net out, and a blank-owner transaction is flagged as a warning.
-Use `--tag` to match a tag other than `Shared`.
+Read-only. Attributes each shared transaction to the **owner of its account**
+(`monarch pull` captures account ownership from Monarch's API). Reads
+`data/normalized/latest/bundle.json` and writes a terminal summary plus an
+itemized report to `data/shared/latest/` (`settle-up.json`, `report.md`,
+`report.csv`). Refunds net out; transactions whose account has no owner — e.g.
+CSV imports, which don't carry account ownership — are bucketed as Unknown with
+a warning. Use `--tag` to match a tag other than `Shared`.
