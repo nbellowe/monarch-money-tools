@@ -10,15 +10,20 @@ JsonObject = dict[str, Any]
 
 
 def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> JsonObject:
-    """Sum `tag`-tagged, non-pending transactions for `month`, grouped by owner.
+    """Sum `tag`-tagged, non-pending transactions for `month`, grouped by account owner.
+
+    Transactions are grouped by **account owner** (``accountOwner`` field — the
+    owner of the account the transaction belongs to, stamped by the normalizer
+    from ``ownedByUser.displayName``). A blank account owner (e.g. CSV imports
+    without account ownership data) is bucketed under ``unknown``.
 
     Returns a dict with per-owner totals (positive net spend), combined spend,
     fair share, line items, and settle-up fields. ``fairShare``,
     ``settleAmount``, ``payer``, and ``payee`` are populated only when there are
     exactly two named owners; when there are fewer or more, they remain ``None``
-    and a warning is added. Transactions with a blank owner are excluded from the
-    split math and bucketed under ``unknown``; if any exist they are surfaced in
-    ``warnings``.
+    and a warning is added. Transactions with a blank account owner are excluded
+    from the split math and bucketed under ``unknown``; if any exist they are
+    surfaced in ``warnings``.
     """
     tag_lower = tag.lower()
     line_items: list[JsonObject] = []
@@ -32,7 +37,7 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
             continue
         line_items.append(
             {
-                "owner": str(transaction.get("owner") or "").strip(),
+                "owner": str(transaction.get("accountOwner") or "").strip(),
                 "date": str(transaction.get("date") or ""),
                 "merchant": str(transaction.get("merchantName") or ""),
                 "category": str(transaction.get("categoryName") or ""),

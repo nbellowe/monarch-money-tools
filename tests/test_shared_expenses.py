@@ -13,7 +13,7 @@ def _txn(**overrides):
         "signedAmount": -10.0,
         "merchantName": "Store",
         "categoryName": "Shopping",
-        "owner": "Alex",
+        "accountOwner": "Alex",
         "tags": ["Shared"],
         "isPending": False,
     }
@@ -23,12 +23,12 @@ def _txn(**overrides):
 
 def test_filters_and_totals_by_owner_with_refund_netting():
     transactions = [
-        _txn(owner="Alex", signedAmount=-100.0),
-        _txn(owner="Alex", signedAmount=20.0),  # refund nets out
-        _txn(owner="Jordan", signedAmount=-50.0),
-        _txn(owner="Alex", signedAmount=-999.0, tags=["coffee"]),  # not Shared
-        _txn(owner="Alex", signedAmount=-999.0, date="2026-03-31"),  # other month
-        _txn(owner="Alex", signedAmount=-999.0, isPending=True),  # pending
+        _txn(accountOwner="Alex", signedAmount=-100.0),
+        _txn(accountOwner="Alex", signedAmount=20.0),  # refund nets out
+        _txn(accountOwner="Jordan", signedAmount=-50.0),
+        _txn(accountOwner="Alex", signedAmount=-999.0, tags=["coffee"]),  # not Shared
+        _txn(accountOwner="Alex", signedAmount=-999.0, date="2026-03-31"),  # other month
+        _txn(accountOwner="Alex", signedAmount=-999.0, isPending=True),  # pending
     ]
 
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
@@ -43,7 +43,10 @@ def test_filters_and_totals_by_owner_with_refund_netting():
 
 
 def test_tag_match_is_case_insensitive():
-    transactions = [_txn(owner="Alex", tags=["shared"]), _txn(owner="Jordan", tags=["SHARED"])]
+    transactions = [
+        _txn(accountOwner="Alex", tags=["shared"]),
+        _txn(accountOwner="Jordan", tags=["SHARED"]),
+    ]
 
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
 
@@ -53,8 +56,8 @@ def test_tag_match_is_case_insensitive():
 
 def test_settle_amount_and_direction_for_two_owners():
     transactions = [
-        _txn(owner="Alex", signedAmount=-150.0),
-        _txn(owner="Jordan", signedAmount=-50.0),
+        _txn(accountOwner="Alex", signedAmount=-150.0),
+        _txn(accountOwner="Jordan", signedAmount=-50.0),
     ]
 
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
@@ -70,8 +73,8 @@ def test_settle_amount_and_direction_for_two_owners():
 
 def test_equal_spend_settles_to_zero():
     transactions = [
-        _txn(owner="Alex", signedAmount=-75.0),
-        _txn(owner="Jordan", signedAmount=-75.0),
+        _txn(accountOwner="Alex", signedAmount=-75.0),
+        _txn(accountOwner="Jordan", signedAmount=-75.0),
     ]
 
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
@@ -83,9 +86,9 @@ def test_equal_spend_settles_to_zero():
 
 def test_blank_owner_is_bucketed_unknown_and_excluded_from_math():
     transactions = [
-        _txn(owner="Alex", signedAmount=-100.0),
-        _txn(owner="Jordan", signedAmount=-100.0),
-        _txn(owner="", signedAmount=-40.0),  # blank owner
+        _txn(accountOwner="Alex", signedAmount=-100.0),
+        _txn(accountOwner="Jordan", signedAmount=-100.0),
+        _txn(accountOwner="", signedAmount=-40.0),  # blank owner
     ]
 
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
@@ -100,9 +103,9 @@ def test_blank_owner_is_bucketed_unknown_and_excluded_from_math():
 
 def test_more_than_two_owners_reports_totals_but_no_settle():
     transactions = [
-        _txn(owner="Alex", signedAmount=-30.0),
-        _txn(owner="Jordan", signedAmount=-30.0),
-        _txn(owner="Sam", signedAmount=-30.0),
+        _txn(accountOwner="Alex", signedAmount=-30.0),
+        _txn(accountOwner="Jordan", signedAmount=-30.0),
+        _txn(accountOwner="Sam", signedAmount=-30.0),
     ]
 
     result = compute_settle_up(transactions, month="2026-04", tag="Shared")
@@ -133,8 +136,8 @@ def test_run_settle_up_writes_outputs(tmp_path: Path, monkeypatch):
 
     bundle = {
         "transactions": [
-            _txn(owner="Alex", signedAmount=-150.0),
-            _txn(owner="Jordan", signedAmount=-50.0),
+            _txn(accountOwner="Alex", signedAmount=-150.0),
+            _txn(accountOwner="Jordan", signedAmount=-50.0),
         ]
     }
     write_json(tmp_path / "data/normalized/latest/bundle.json", bundle)
@@ -163,8 +166,8 @@ def test_markdown_money_formatting_conventional(tmp_path: Path, monkeypatch):
 
     bundle = {
         "transactions": [
-            _txn(owner="Alex", signedAmount=-150.0),
-            _txn(owner="Jordan", signedAmount=20.0),  # refund
+            _txn(accountOwner="Alex", signedAmount=-150.0),
+            _txn(accountOwner="Jordan", signedAmount=20.0),  # refund
         ]
     }
     write_json(tmp_path / "data/normalized/latest/bundle.json", bundle)
@@ -180,9 +183,9 @@ def test_markdown_money_formatting_conventional(tmp_path: Path, monkeypatch):
 def test_non_default_tag_filters_correctly():
     """Only transactions tagged with the specified tag are included."""
     transactions = [
-        _txn(owner="Alex", tags=["Bills"]),
-        _txn(owner="Jordan", tags=["Bills"]),
-        _txn(owner="Alex", tags=["Shared"]),  # excluded when tag="Bills"
+        _txn(accountOwner="Alex", tags=["Bills"]),
+        _txn(accountOwner="Jordan", tags=["Bills"]),
+        _txn(accountOwner="Alex", tags=["Shared"]),  # excluded when tag="Bills"
     ]
 
     result = compute_settle_up(transactions, month="2026-04", tag="Bills")
