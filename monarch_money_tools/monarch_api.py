@@ -69,6 +69,12 @@ query GetTransactionsList(
         order
         __typename
       }
+      ownedByUser {
+        id
+        name
+        displayName
+        __typename
+      }
       __typename
     }
     __typename

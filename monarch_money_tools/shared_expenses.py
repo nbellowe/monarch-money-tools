@@ -9,13 +9,19 @@ from .storage import load_bundle, reset_dir, write_csv, write_json, write_text
 JsonObject = dict[str, Any]
 
 
-def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> JsonObject:
-    """Sum `tag`-tagged, non-pending transactions for `month`, grouped by account owner.
+def compute_settle_up(
+    transactions: list[JsonObject], month: str, shared_owner: str = "Shared"
+) -> JsonObject:
+    """Sum shared, non-pending transactions for `month`, grouped by account owner.
 
-    Transactions are grouped by **account owner** (``accountOwner`` field — the
-    owner of the account the transaction belongs to, stamped by the normalizer
-    from ``ownedByUser.displayName``). A blank account owner (e.g. CSV imports
-    without account ownership data) is bucketed under ``unknown``.
+    A transaction is **shared** when its ``owner`` field (the household member
+    the transaction is assigned to in Monarch) matches ``shared_owner``
+    (case-insensitive, default ``"Shared"``).
+
+    Shared transactions are grouped by **account owner** (``accountOwner`` field
+    — the owner of the account the transaction belongs to, stamped by the
+    normalizer from ``ownedByUser.displayName``). A blank account owner (e.g. CSV
+    imports without account ownership data) is bucketed under ``unknown``.
 
     Returns a dict with per-owner totals (positive net spend), combined spend,
     fair share, line items, and settle-up fields. ``fairShare``,
@@ -25,23 +31,27 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
     from the split math and bucketed under ``unknown``; if any exist they are
     surfaced in ``warnings``.
     """
-    tag_lower = tag.lower()
+    shared_owner_lower = shared_owner.lower()
     line_items: list[JsonObject] = []
     for transaction in transactions:
         if transaction.get("isPending"):
             continue
         if not str(transaction.get("date") or "").startswith(month):
             continue
-        tags = [str(t).lower() for t in (transaction.get("tags") or [])]
-        if tag_lower not in tags:
+        if str(transaction.get("owner") or "").strip().lower() != shared_owner_lower:
             continue
         line_items.append(
             {
-                "owner": str(transaction.get("accountOwner") or "").strip(),
+                "id": str(transaction.get("id") or ""),
                 "date": str(transaction.get("date") or ""),
+                "owner": str(transaction.get("accountOwner") or "").strip(),
+                "account": str(transaction.get("accountName") or ""),
                 "merchant": str(transaction.get("merchantName") or ""),
+                "originalMerchant": str(transaction.get("originalMerchantName") or ""),
                 "category": str(transaction.get("categoryName") or ""),
+                "group": str(transaction.get("groupName") or ""),
                 "signedAmount": float(transaction.get("signedAmount") or 0.0),
+                "notes": str(transaction.get("notes") or ""),
             }
         )
 
@@ -73,7 +83,7 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
 
     result: JsonObject = {
         "month": month,
-        "tag": tag,
+        "sharedOwner": shared_owner,
         "owners": owners,
         "unknown": unknown,
         "combined": combined,
@@ -103,10 +113,10 @@ def compute_settle_up(transactions: list[JsonObject], month: str, tag: str) -> J
     return result
 
 
-def run_settle_up(month: str, tag: str = "Shared") -> JsonObject:
+def run_settle_up(month: str, shared_owner: str = "Shared") -> JsonObject:
     bundle = load_bundle()
     transactions = bundle.get("transactions") or []
-    result = compute_settle_up(transactions, month=month, tag=tag)
+    result = compute_settle_up(transactions, month=month, shared_owner=shared_owner)
 
     out_dir = shared_latest_dir()
     reset_dir(out_dir)
@@ -138,7 +148,7 @@ def _md(value: str) -> str:
 def _write_markdown(path: Path, result: JsonObject) -> None:
     lines = [
         f"# Shared Expenses — {result['month']}\n\n",
-        f"Tag: `{result['tag']}`\n\n",
+        f"Owner: `{result['sharedOwner']}`\n\n",
         "| Owner | Shared total | Count |\n|---|---:|---:|\n",
     ]
     for row in result["owners"]:
@@ -152,10 +162,14 @@ def _write_markdown(path: Path, result: JsonObject) -> None:
         for warning in result["warnings"]:
             lines.append(f"- {warning}\n")
     lines.append("\n## Line items\n\n")
-    lines.append("| Owner | Date | Merchant | Category | Amount |\n|---|---|---|---|---:|\n")
+    lines.append(
+        "| Date | Owner | Account | Merchant | Category | Group | Amount | Notes |\n"
+        "|---|---|---|---|---|---|---:|---|\n"
+    )
     for item in result["lineItems"]:
         lines.append(
-            f"| {_md(item['owner'])} | {item['date']} | {_md(item['merchant'])} "
-            f"| {_md(item['category'])} | {_money(item['signedAmount'])} |\n"
+            f"| {item['date']} | {_md(item['owner'])} | {_md(item['account'])} "
+            f"| {_md(item['merchant'])} | {_md(item['category'])} | {_md(item['group'])} "
+            f"| {_money(item['signedAmount'])} | {_md(item['notes'])} |\n"
         )
     write_text(path, "".join(lines))

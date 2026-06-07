@@ -173,6 +173,18 @@ def read_signed_amount(record: JsonObject) -> float:
 
 
 def read_owner(record: JsonObject) -> str:
+    # API path: ownedByUser is the transaction owner; null means Owner=Shared.
+    if "ownedByUser" in record:
+        obu = record.get("ownedByUser")
+        if obu is None:
+            return "Shared"
+        obu_rec = as_record(obu)
+        return (
+            read_string(obu_rec.get("displayName"))
+            or read_string(obu_rec.get("name"))
+            or "Shared"
+        )
+    # CSV path: owner is a plain string ("Shared", "Nathan Bellowe", etc.)
     owner = as_record(record.get("owner"))
     return (
         read_string(owner.get("name"))
