@@ -180,9 +180,7 @@ def read_owner(record: JsonObject) -> str:
             return "Shared"
         obu_rec = as_record(obu)
         return (
-            read_string(obu_rec.get("displayName"))
-            or read_string(obu_rec.get("name"))
-            or "Shared"
+            read_string(obu_rec.get("displayName")) or read_string(obu_rec.get("name")) or "Shared"
         )
     # CSV path: owner is a plain string ("Shared", "Nathan Bellowe", etc.)
     owner = as_record(record.get("owner"))
