@@ -69,6 +69,12 @@ query GetTransactionsList(
         order
         __typename
       }
+      ownedByUser {
+        id
+        name
+        displayName
+        __typename
+      }
       __typename
     }
     __typename
@@ -98,6 +104,11 @@ query GetAccounts {
     institution {
       id
       name
+      __typename
+    }
+    ownedByUser {
+      id
+      displayName
       __typename
     }
     __typename

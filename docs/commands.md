@@ -74,3 +74,19 @@ commands are easier to scan.
 | `monarch retire` | Generate a personalized retirement simulation HTML from `profile.yaml` |
 
 See the [Retirement Simulator](retirement-simulator.md) guide for full details.
+
+---
+
+## Shared Expenses
+
+| Command | Description |
+|---|---|
+| `monarch settle-up --month YYYY-MM` | Sum `Shared`-tagged transactions by account owner for a month and report who owes whom (50/50 split) |
+
+Read-only. Attributes each shared transaction to the **owner of its account**
+(`monarch pull` captures account ownership from Monarch's API). Reads
+`data/normalized/latest/bundle.json` and writes a terminal summary plus an
+itemized report to `data/shared/latest/` (`settle-up.json`, `report.md`,
+`report.csv`). Refunds net out; transactions whose account has no owner — e.g.
+CSV imports, which don't carry account ownership — are bucketed as Unknown with
+a warning. Use `--tag` to match a tag other than `Shared`.

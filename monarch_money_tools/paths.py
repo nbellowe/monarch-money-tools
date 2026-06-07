@@ -77,6 +77,10 @@ def cashflow_latest_dir() -> Path:
     return data_dir() / "cashflow" / "latest"
 
 
+def shared_latest_dir() -> Path:
+    return data_dir() / "shared" / "latest"
+
+
 def backups_dir() -> Path:
     return data_dir() / "backups"
 
